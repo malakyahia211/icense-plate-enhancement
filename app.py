@@ -1,16 +1,10 @@
 import cv2
-import easyocr
 import numpy as np
 import pandas as pd
 import streamlit as st
 from skimage.metrics import mean_squared_error, peak_signal_noise_ratio, structural_similarity
 
-st.set_page_config(page_title="LPBlur Enhancement & OCR", layout="wide")
-
-
-@st.cache_resource
-def loadOcrReader():
-    return easyocr.Reader(["ch_sim", "en"], gpu=False)
+st.set_page_config(page_title="LPBlur Enhancement", layout="wide")
 
 
 def wienerDeblur(img, length=5, angle=30, k=0.1):
@@ -56,15 +50,7 @@ def readGray(uploadedFile):
     return cv2.imdecode(data, cv2.IMREAD_GRAYSCALE)
 
 
-def runOcr(reader, image):
-    results = reader.readtext(image, detail=1, paragraph=False)
-    items = [item for item in results if item[1].strip()]
-    detectedText = " ".join(item[1].strip() for item in items)
-    avgConf = float(np.mean([item[2] for item in items])) if items else 0.0
-    return detectedText, avgConf
-
-
-st.title("License Plate Enhancement & OCR")
+st.title("License Plate Enhancement")
 
 uploadCol1, uploadCol2, methodCol = st.columns([2, 2, 1.5])
 blurFile = uploadCol1.file_uploader("Blurred image", type=["png", "jpg", "jpeg"])
@@ -111,31 +97,6 @@ if blurFile:
             st.dataframe(pd.DataFrame(metricRows), use_container_width=True, hide_index=True)
         else:
             st.warning("Both images must have the same size")
-
-    st.subheader("OCR Comparison (EasyOCR: ch_sim + en)")
-    sampleKey = f"{blurFile.name}_{blurFile.size}_{sharpFile.name if sharpFile else 'none'}"
-
-    if st.button("Run OCR on all methods"):
-        reader = loadOcrReader()
-        ocrRows = []
-        candidates = dict(allImages)
-        if sharpGray is not None:
-            candidates["Sharp Reference"] = sharpGray
-
-        for name, img in candidates.items():
-            text, conf = runOcr(reader, img)
-            ocrRows.append({
-                "Method": name,
-                "Detected": bool(text),
-                "Detected Text": text if text else "No text detected",
-                "Confidence": round(conf, 4) if text else None,
-            })
-
-        st.session_state["ocrCache"] = {"key": sampleKey, "rows": ocrRows}
-
-    cached = st.session_state.get("ocrCache")
-    if cached and cached["key"] == sampleKey:
-        st.dataframe(pd.DataFrame(cached["rows"]), use_container_width=True, hide_index=True)
 
     pngBytes = cv2.imencode(".png", enhancedImg)[1].tobytes()
     st.download_button("Download enhanced image", pngBytes, "enhanced.png", "image/png")
