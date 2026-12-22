@@ -7,33 +7,12 @@ from skimage.metrics import mean_squared_error, peak_signal_noise_ratio, structu
 st.set_page_config(page_title="LPBlur Enhancement", layout="wide")
 
 
-def wienerDeblur(img, length=5, angle=30, k=0.1):
-    psf = np.zeros((length, length), np.float32)
-    psf[length // 2, :] = 1
-    center = (length // 2, length // 2)
-    matrix = cv2.getRotationMatrix2D(center, angle, 1)
-    psf = cv2.warpAffine(psf, matrix, (length, length))
-    psfSum = psf.sum()
-    if psfSum == 0:
-        return img.copy()
-
-    padded = np.pad(img / 255.0, length, mode="reflect")
-    kernel = np.zeros_like(padded)
-    kernel[:length, :length] = psf / psfSum
-    kernel = np.roll(kernel, (-(length // 2), -(length // 2)), axis=(0, 1))
-    fftKernel = np.fft.fft2(kernel)
-    deblurredFft = np.conj(fftKernel) / (np.abs(fftKernel) ** 2 + k) * np.fft.fft2(padded)
-    result = np.real(np.fft.ifft2(deblurredFft))[length:-length, length:-length]
-    return np.clip(result * 255, 0, 255).astype(np.uint8)
-
-
 def applyEnhancements(grayImg):
     equalized = cv2.equalizeHist(grayImg)
     clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(grayImg)
     gamma = np.clip(255 * ((grayImg / 255.0) ** (1 / 1.5)), 0, 255).astype(np.uint8)
     gaussian = cv2.GaussianBlur(grayImg, (5, 5), 1.0)
     unsharp = cv2.addWeighted(grayImg, 1.5, gaussian, -0.5, 0)
-    wiener = wienerDeblur(grayImg)
 
     return {
         "Original": grayImg,
@@ -41,7 +20,6 @@ def applyEnhancements(grayImg):
         "CLAHE": clahe,
         "Gamma Correction": gamma,
         "Unsharp Masking": unsharp,
-        "Wiener": wiener,
     }
 
 
@@ -61,7 +39,6 @@ enhancementNames = [
     "CLAHE",
     "Gamma Correction",
     "Unsharp Masking",
-    "Wiener",
 ]
 selectedMethod = methodCol.selectbox("Enhancement method", enhancementNames)
 
