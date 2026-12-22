@@ -1,8 +1,6 @@
-@"
 streamlit
 opencv-python-headless
 numpy
 pandas
 scikit-image
 easyocr
-"@ | Out-File -FilePath requirements.txt -Encoding utf8
